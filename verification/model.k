@@ -1,5 +1,6 @@
 import std;
 import rpc_grpc from "..";
+import rpc_grpc.internal.h2;
 fn law(index: i64, expected: bool, actual: bool, post: bool) {
     print(index, " ", if expected { 1 } else { 0 }, " ", if actual { 1 } else { 0 }, " ", if post { 1 } else { 0 });
 }
@@ -24,4 +25,17 @@ fn main() {
         post = post && c.phase == phase && (if want { y[1..] == body[..] } else { y[..] == "b" }) && (!err || (ret == 6 && c.status == 14));
         law(n, want, ret == 0 && c.status == 0, post); n += 1;
     } } } }
+    // Independent HPACK vectors generated with python-hpack. The final field is mandatory.
+    let v14 = "\x88\x5f\x8b\x1d\x75\xd0\x62\x0d\x26\x3d\x4c\x4d\x65\x64";
+    for size in v14.len + 1 {
+        var code: i64 = -1;
+        let ok = h2::headers(v14[0..size], false, false, "/runtime.v1.RuntimeService/Version", code);
+        law(n, size == v14.len, ok, !ok || code == -1); n += 1;
+    }
+    let v12 = "\x40\x88\x9a\xca\xc8\xb2\x12\x34\xda\x8f\x81\x07";
+    for size in v12.len + 1 {
+        var code: i64 = -1;
+        let ok = h2::headers(v12[0..size], false, true, "/runtime.v1.RuntimeService/Version", code);
+        law(n, size == v12.len, ok, !ok || code == 0); n += 1;
+    }
 }
