@@ -25,6 +25,31 @@ fn main() {
         post = post && c.phase == phase && (if want { y[1..] == body[..] } else { y[..] == "b" }) && (!err || (ret == 6 && c.status == 14));
         law(n, want, ret == 0 && c.status == 0, post && check_prefix(n)); n += 1;
     } } } }
+    let totals = [4, 5, 65535, 65536, 98303, 98304, 16777221, 16777222];
+    let grants = [65534, 65535, 65536, 98303, 131071, 16777220, 16777221];
+    let left = [-1, 0, 1, 16384, 32766, 32767, 32768, 65534, 65535, 16777222];
+    for total in totals { for grant in grants { for rest in left {
+        let received = grant - rest;
+        var wire = str("x");
+        let delta = h2::replenish(grant, received, total, wire);
+        let legal = total >= 5 && total <= 16777221 && grant >= 65535 && (grant == 65535 || grant <= total) && received >= 0 && received <= total && rest >= 0;
+        let renew = legal && rest < 32768 && grant < total;
+        let next = if renew { min(total, received + 65535) } else { grant };
+        var post = wire == "x" && delta == (if legal { 0 } else { -1 });
+        if renew {
+            post = delta == next - grant && wire.len == 27;
+            if post {
+                let amount = ((wire[10] as i64) * 256 + wire[11]) * 65536 + (wire[12] as i64) * 256 + wire[13];
+                post = wire[1..10] == "\0\0\x04\x08\0\0\0\0\0" && wire[14..23] == "\0\0\x04\x08\0\0\0\0\x01" && wire[10..14] == wire[23..27] && amount == delta && next <= total && next - received <= 65535;
+            }
+        }
+        law(n, renew, delta > 0, post); n += 1;
+    } } }
+    for bytes in [0, 16379, 16380] { for limit in [0, 16378, 65530, 65531, 16777216, 16777217] {
+        let allowed = bytes != 16380 && limit != 16777217 && (bytes == 0 || limit >= 65530);
+        let actual = rpc_grpc::unary_budget(bytes, limit);
+        law(n, allowed, actual, !rpc_grpc::unary_budget(-1, limit)); n += 1;
+    } }
 }
 fn check_prefix(n: i64) -> bool {
     // Independent HPACK vectors generated with python-hpack. The final field is mandatory.
