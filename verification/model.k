@@ -23,19 +23,22 @@ fn main() {
         let err = ready && action == 2;
         let phase = if !ready { 0 } else { if action == 1 { 3 } else { if want || err { 2 } else { 1 } } };
         post = post && c.phase == phase && (if want { y[1..] == body[..] } else { y[..] == "b" }) && (!err || (ret == 6 && c.status == 14));
-        law(n, want, ret == 0 && c.status == 0, post); n += 1;
+        law(n, want, ret == 0 && c.status == 0, post && check_prefix(n)); n += 1;
     } } } }
+}
+fn check_prefix(n: i64) -> bool {
     // Independent HPACK vectors generated with python-hpack. The final field is mandatory.
     let v14 = "\x88\x5f\x8b\x1d\x75\xd0\x62\x0d\x26\x3d\x4c\x4d\x65\x64";
-    for size in v14.len + 1 {
+    { let size = n % (v14.len + 1);
         var code: i64 = -1;
         let ok = h2::headers(v14[0..size], false, false, "/runtime.v1.RuntimeService/Version", code);
-        law(n, size == v14.len, ok, !ok || code == -1); n += 1;
+        if ok != (size == v14.len) || (ok && code != -1) { return false; }
     }
     let v12 = "\x40\x88\x9a\xca\xc8\xb2\x12\x34\xda\x8f\x81\x07";
-    for size in v12.len + 1 {
+    { let size = n % (v12.len + 1);
         var code: i64 = -1;
         let ok = h2::headers(v12[0..size], false, true, "/runtime.v1.RuntimeService/Version", code);
-        law(n, size == v12.len, ok, !ok || code == 0); n += 1;
+        if ok != (size == v12.len) || (ok && code != 0) { return false; }
     }
+    return true;
 }
